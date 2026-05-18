@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChatGPT — Memory Highlights Prototype</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0d0d0d; color: #ececec; display: flex; height: 100vh; overflow: hidden; font-size: 14px; }
+
+  /* ══ ONBOARDING ══ */
+  #onboarding-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 1000; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+  #onboarding-modal { background: #161616; border: 1px solid #2a2a2a; border-radius: 20px; width: 480px; max-width: 90vw; overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,0.6); }
+  .ob-step { display: none; flex-direction: column; }
+  .ob-step.active { display: flex; }
+  .ob-hero { background: linear-gradient(135deg, #0f0f1a 0%, #1a1030 100%); padding: 40px 36px 32px; text-align: center; }
+  .ob-icon-ring { width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, #7c3aed, #a78bfa); display: flex; align-items: center; justify-content: center; font-size: 28px; margin: 0 auto 20px; box-shadow: 0 0 40px rgba(167,139,250,0.3); }
+  .ob-tag { display: inline-block; background: #1e1a30; border: 1px solid #3d2f6a; color: #a78bfa; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; padding: 3px 12px; border-radius: 20px; margin-bottom: 14px; text-transform: uppercase; }
+  .ob-title { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 10px; line-height: 1.3; }
+  .ob-subtitle { font-size: 14px; color: #888; line-height: 1.6; }
+  .ob-body { padding: 28px 36px 32px; }
+  .ob-features { display: flex; flex-direction: column; gap: 18px; margin-bottom: 28px; }
+  .ob-feature { display: flex; align-items: flex-start; gap: 14px; }
+  .ob-feat-icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+  .ob-feat-icon.purple { background: #1e1a30; } .ob-feat-icon.green { background: #0f2e1a; } .ob-feat-icon.yellow { background: #2e1e00; }
+  .ob-feat-text strong { display: block; font-size: 13.5px; font-weight: 600; color: #ddd; margin-bottom: 2px; }
+  .ob-feat-text span { font-size: 12.5px; color: #666; line-height: 1.5; }
+  .ob-steps-list { display: flex; flex-direction: column; gap: 0; margin-bottom: 28px; }
+  .ob-how-step { display: flex; gap: 16px; padding: 16px 0; border-bottom: 1px solid #1e1e1e; }
+  .ob-how-step:last-child { border-bottom: none; }
+  .ob-step-num { width: 28px; height: 28px; border-radius: 50%; background: #1e1e1e; border: 1px solid #333; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #a78bfa; flex-shrink: 0; margin-top: 1px; }
+  .ob-step-content strong { display: block; font-size: 13.5px; font-weight: 600; color: #ddd; margin-bottom: 4px; }
+  .ob-step-content span { font-size: 12.5px; color: #666; line-height: 1.5; }
+  .ob-demo-tag { display: inline-block; background: #1e1a30; border: 1px solid #3d2f6a; color: #a78bfa; font-size: 10px; padding: 1px 7px; border-radius: 10px; margin-left: 4px; font-weight: 600; }
+  .ob-footer { padding: 0 36px 28px; display: flex; align-items: center; justify-content: space-between; }
+  .ob-dots { display: flex; gap: 6px; }
+  .ob-dot { width: 6px; height: 6px; border-radius: 50%; background: #2a2a2a; transition: background 0.2s; }
+  .ob-dot.active { background: #a78bfa; }
+  .ob-btn-row { display: flex; gap: 10px; }
+  .ob-btn { padding: 9px 20px; border-radius: 10px; font-size: 13.5px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; }
+  .ob-btn.ghost { background: transparent; border: 1px solid #2a2a2a; color: #888; }
+  .ob-btn.ghost:hover { border-color: #444; color: #ccc; }
+  .ob-btn.primary { background: #a78bfa; color: #fff; }
+  .ob-btn.primary:hover { background: #9166f0; }
+  .ob-btn.white { background: #fff; color: #111; }
+  .ob-btn.white:hover { background: #ddd; }
+  .bookmark-pulse { animation: pulse-ring 1.5s ease-out 3; }
+  @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(167,139,250,0.6); } 70% { box-shadow: 0 0 0 10px rgba(167,139,250,0); } 100% { box-shadow: 0 0 0 0 rgba(167,139,250,0); } }
+
+  /* Highlighted message in chat */
+  .msg-highlight-glow { background: rgba(167,139,250,0.06) !important; border-radius: 12px; transition: background 0.5s; }
+
+  /* ══ CATEGORY DROPDOWN ══ */
+  .cat-dropdown-wrap { position: relative; flex-shrink: 0; }
+  .cat-badge-btn { font-size: 10px; font-weight: 700; padding: 3px 8px 3px 8px; border-radius: 10px; white-space: nowrap; cursor: pointer; border: none; display: flex; align-items: center; gap: 4px; transition: opacity 0.15s; }
+  .cat-badge-btn:hover { opacity: 0.8; }
+  .cat-badge-btn .chevron { font-size: 8px; opacity: 0.7; }
+  .cat-dropdown-menu { position: absolute; top: calc(100% + 6px); right: 0; background: #1e1e1e; border: 1px solid #333; border-radius: 10px; min-width: 130px; z-index: 100; box-shadow: 0 8px 24px rgba(0,0,0,0.5); overflow: hidden; display: none; }
+  .cat-dropdown-menu.open { display: block; }
+  .cat-dropdown-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 12px; cursor: pointer; color: #ccc; transition: background 0.12s; }
+  .cat-dropdown-item:hover { background: #2a2a2a; }
+  .cat-dropdown-item .cat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .cat-dropdown-item.selected { color: #fff; font-weight: 600; }
+  .dot-work     { background: #818cf8; }
+  .dot-career   { background: #4ade80; }
+  .dot-finance  { background: #fbbf24; }
+  .dot-personal { background: #e879f9; }
+  .dot-health   { background: #2dd4bf; }
+
+  /* ══ SIDEBAR ══ */
+  #sidebar { width: 230px; background: #0d0d0d; display: flex; flex-direction: column; flex-shrink: 0; padding: 8px 0; border-right: 1px solid #1a1a1a; }
+  .sb-top { padding: 4px 12px 6px; display: flex; align-items: center; justify-content: space-between; }
+  .sb-logo { font-size: 15px; font-weight: 700; color: #fff; }
+  .sb-icon-btn { background: none; border: none; color: #777; cursor: pointer; font-size: 16px; padding: 4px; border-radius: 6px; }
+  .sb-icon-btn:hover { background: #1e1e1e; color: #ccc; }
+  .sb-nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 14px; cursor: pointer; color: #ccc; font-size: 13.5px; border-radius: 8px; margin: 0 6px 1px; transition: background 0.12s; }
+  .sb-nav-item:hover { background: #1a1a1a; }
+  .sb-nav-item.active { background: #1e1e1e; color: #fff; }
+  .sb-nav-item .nb { margin-left: auto; background: #2a2a2a; color: #aaa; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px; transition: all 0.2s; }
+  .sb-nav-item.active .nb { background: #fff; color: #111; }
+  .sb-section { font-size: 11px; color: #555; padding: 12px 16px 4px; font-weight: 600; letter-spacing: 0.04em; }
+  .sb-chat-item { padding: 7px 14px; cursor: pointer; color: #888; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 8px; margin: 0 6px 1px; transition: background 0.12s; }
+  .sb-chat-item:hover { background: #1a1a1a; color: #ccc; }
+  .sb-more { display: flex; align-items: center; gap: 8px; padding: 6px 14px; cursor: pointer; color: #666; font-size: 12.5px; border-radius: 8px; margin: 0 6px; }
+  .sb-more:hover { background: #1a1a1a; color: #999; }
+  .sb-footer { margin-top: auto; padding: 10px 14px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #1a1a1a; margin-left: 6px; margin-right: 6px; }
+  .sb-avatar { width: 30px; height: 30px; border-radius: 50%; background: #5b5ef4; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; flex-shrink: 0; }
+  .sb-user-info .sb-name { font-size: 13px; font-weight: 600; color: #ddd; }
+  .sb-user-info .sb-plan { font-size: 11px; color: #666; }
+  .sb-footer-icon { margin-left: auto; color: #555; font-size: 15px; cursor: pointer; }
+
+  /* ══ MAIN ══ */
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: #0d0d0d; }
+
+  /* ── HOME ── */
+  #home-view { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
+  .home-center { display: flex; flex-direction: column; align-items: center; padding: 80px 24px 0; }
+  .home-heading { font-size: 26px; font-weight: 600; color: #fff; margin-bottom: 28px; text-align: center; }
+  .home-input-wrap { width: 100%; max-width: 660px; background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 16px; padding: 14px 16px 10px; margin-bottom: 12px; }
+  .home-input-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .home-input-plus { width: 28px; height: 28px; border-radius: 50%; border: 1px solid #3a3a3a; background: none; color: #aaa; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .home-input-row input { flex: 1; background: none; border: none; color: #ececec; font-size: 15px; outline: none; }
+  .home-input-row input::placeholder { color: #555; }
+  .home-input-actions { display: flex; align-items: center; gap: 8px; }
+  .home-thinking { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #888; background: #252525; border: 1px solid #333; border-radius: 20px; padding: 4px 10px; cursor: pointer; }
+  .home-mic { background: none; border: none; color: #888; font-size: 17px; cursor: pointer; padding: 4px; }
+  .home-send { width: 32px; height: 32px; border-radius: 50%; background: #fff; border: none; color: #000; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .home-send:hover { background: #e0e0e0; }
+  .home-actions { display: flex; gap: 8px; width: 100%; max-width: 660px; flex-wrap: wrap; justify-content: center; margin-bottom: 52px; }
+  .home-action-btn { display: flex; align-items: center; gap: 6px; padding: 7px 16px; background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 20px; font-size: 13px; color: #aaa; cursor: pointer; transition: all 0.15s; }
+  .home-action-btn:hover { background: #222; border-color: #3a3a3a; color: #ddd; }
+
+  /* Home highlights section */
+  .highlights-section { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 24px 40px; }
+  .hs-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .hs-title { font-size: 15px; font-weight: 600; color: #ccc; display: flex; align-items: center; gap: 7px; }
+  .hs-count { font-size: 12px; color: #555; background: #1e1e1e; padding: 2px 8px; border-radius: 10px; }
+  .hs-see-all { font-size: 12px; color: #666; cursor: pointer; }
+  .hs-see-all:hover { color: #aaa; }
+  .hs-tabs { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 2px; }
+  .hs-tabs::-webkit-scrollbar { height: 0; }
+  .hs-tab { padding: 5px 14px; border-radius: 20px; font-size: 12.5px; font-weight: 500; cursor: pointer; border: 1px solid #2a2a2a; color: #777; background: transparent; white-space: nowrap; transition: all 0.15s; }
+  .hs-tab:hover { border-color: #444; color: #ccc; }
+  .hs-tab.active { background: #fff; color: #000; border-color: #fff; font-weight: 600; }
+  .hs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* Shared card styles */
+  .hs-card, .hl-card { cursor: pointer; transition: border-color 0.15s; }
+  .hs-card { background: #141414; border: 1px solid #222; border-radius: 12px; padding: 14px 16px; }
+  .hs-card:hover { border-color: #333; background: #171717; }
+  .hs-card.expanded { border-color: #3a3a3a; }
+  .hs-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .hs-card-title { font-size: 13px; font-weight: 600; color: #ddd; line-height: 1.35; }
+  .type-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px; white-space: nowrap; flex-shrink: 0; }
+  .badge-frameworks { background: #1a2040; color: #818cf8; }
+  .badge-decisions  { background: #0f2e1a; color: #4ade80; }
+  .badge-references { background: #2e1e00; color: #fbbf24; }
+  .badge-work       { background: #1a1a3a; color: #818cf8; }
+  .badge-career     { background: #1e3a1e; color: #4ade80; }
+  .badge-finance    { background: #2e1e00; color: #fbbf24; }
+  .badge-health     { background: #0f2e2a; color: #2dd4bf; }
+  .badge-personal   { background: #2a1a3a; color: #e879f9; }
+  .hs-card-preview { font-size: 12px; color: #666; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 10px; }
+  .hs-card-full { font-size: 12.5px; color: #aaa; line-height: 1.65; margin-bottom: 10px; display: none; }
+  .hs-card-meta { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #444; }
+  .hs-card-actions { display: none; gap: 6px; padding-top: 10px; border-top: 1px solid #222; margin-top: 8px; flex-wrap: wrap; }
+  .hs-card.expanded .hs-card-preview { display: none; }
+  .hs-card.expanded .hs-card-full { display: block; }
+  .hs-card.expanded .hs-card-actions { display: flex; }
+
+  /* Annotation block */
+  .card-annotation { background: #1a1a2e; border: 1px solid #2a2a4a; border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 12px; color: #a0a0d0; line-height: 1.5; display: none; }
+  .card-annotation.has-note { display: block; }
+  .card-annotation-label { font-size: 10px; font-weight: 700; color: #6060a0; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+  .card-annotation-editor { margin-top: 10px; display: none; }
+  .card-annotation-editor.open { display: block; }
+  .annotation-textarea { width: 100%; background: #111; border: 1px solid #2a2a4a; border-radius: 8px; padding: 8px 10px; color: #c4b5fd; font-size: 12px; line-height: 1.5; resize: none; outline: none; font-family: inherit; min-height: 60px; }
+  .annotation-textarea:focus { border-color: #5a4a8a; }
+  .annotation-save-row { display: flex; gap: 6px; margin-top: 6px; justify-content: flex-end; }
+  .ann-btn { font-size: 11px; padding: 4px 12px; border-radius: 6px; cursor: pointer; border: none; }
+  .ann-btn.save { background: #a78bfa; color: #fff; }
+  .ann-btn.save:hover { background: #9166f0; }
+  .ann-btn.cancel { background: #1e1e1e; color: #888; }
+  .ann-btn.cancel:hover { background: #2a2a2a; color: #ccc; }
+
+  /* Card buttons */
+  .hs-btn, .hl-btn { font-size: 11px; padding: 5px 11px; border-radius: 7px; cursor: pointer; border: 1px solid #2a2a2a; background: transparent; color: #aaa; white-space: nowrap; transition: all 0.15s; }
+  .hs-btn:hover, .hl-btn:hover { background: #1e1e1e; color: #fff; }
+  .hs-btn.primary, .hl-btn.primary { background: #1e1a30; color: #c4b5fd; border-color: #3d2f6a; }
+  .hs-btn.primary:hover, .hl-btn.primary:hover { background: #2a1e4a; }
+  .hs-btn.remove, .hl-btn.remove { color: #f87171; border-color: #2a1010; }
+  .hs-btn.remove:hover, .hl-btn.remove:hover { background: #1a0808; }
+
+  /* ── CHAT VIEW ── */
+  #chat-view { flex: 1; display: none; flex-direction: column; }
+  #chat-topbar { padding: 12px 20px; border-bottom: 1px solid #1a1a1a; display: flex; align-items: center; }
+  .ct-label { font-size: 13.5px; font-weight: 600; color: #ccc; }
+  .ct-model { font-size: 11px; color: #555; margin-left: 8px; }
+  .ct-back { margin-left: auto; font-size: 12px; color: #666; cursor: pointer; padding: 4px 10px; border-radius: 6px; border: 1px solid #2a2a2a; background: none; }
+  .ct-back:hover { background: #1e1e1e; color: #ccc; }
+  #messages { flex: 1; overflow-y: auto; padding: 28px 0; }
+  .msg-row { max-width: 700px; margin: 0 auto 4px; padding: 4px 28px; display: flex; }
+  .msg-row.user { justify-content: flex-end; }
+  .msg-row.assistant { flex-direction: column; }
+  .user-bubble { background: #1e1e1e; border-radius: 18px 18px 4px 18px; padding: 10px 16px; font-size: 14px; color: #ececec; max-width: 80%; line-height: 1.5; }
+  .assistant-msg { position: relative; padding-right: 34px; }
+  .response-text { font-size: 14px; color: #ddd; line-height: 1.75; }
+  .bookmark-btn { position: absolute; right: 0; top: 2px; background: none; border: none; cursor: pointer; color: #444; font-size: 16px; padding: 2px 4px; border-radius: 5px; opacity: 0; transition: opacity 0.15s, color 0.15s; }
+  .assistant-msg:hover .bookmark-btn { opacity: 1; }
+  .bookmark-btn.saved { opacity: 1; color: #a78bfa; }
+  .bookmark-btn.ai-flagged { opacity: 1; color: #a78bfa; }
+  .bookmark-btn .sparkle { font-size: 8px; position: absolute; top: -1px; right: -2px; }
+  .highlight-banner { max-width: 700px; margin: 6px auto; padding: 0 28px; }
+  .banner-inner { background: #14101e; border: 1px solid #3d2f6a; border-radius: 10px; padding: 10px 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .banner-text { font-size: 12px; color: #c4b5fd; line-height: 1.5; flex: 1; }
+  .banner-text strong { color: #ddd6fe; }
+  .banner-see { font-size: 12px; color: #a78bfa; cursor: pointer; text-decoration: underline; }
+  .banner-dismiss { background: none; border: none; color: #554d7a; cursor: pointer; font-size: 14px; padding: 0 2px; }
+  .banner-dismiss:hover { color: #a78bfa; }
+  .banner-expanded-content { font-size: 12px; color: #c4b5fd; margin-top: 8px; padding-top: 8px; border-top: 1px solid #3d2f6a; line-height: 1.6; display: none; }
+  #chat-input-area { padding: 14px 28px 20px; max-width: 700px; margin: 0 auto; width: 100%; }
+  .input-box { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 14px; display: flex; align-items: flex-end; gap: 8px; padding: 10px 14px; }
+  .input-box textarea { flex: 1; background: none; border: none; color: #ececec; font-size: 14px; resize: none; outline: none; max-height: 120px; line-height: 1.5; font-family: inherit; }
+  .input-box textarea::placeholder { color: #444; }
+  .send-btn { background: #fff; border: none; border-radius: 8px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; font-size: 14px; }
+  .send-btn:hover { background: #ddd; }
+
+  /* ── HIGHLIGHTS FULL PAGE ── */
+  #highlights-view { flex: 1; display: none; flex-direction: column; overflow: hidden; }
+  .hl-topbar { padding: 13px 40px; border-bottom: 1px solid #1a1a1a; display: flex; align-items: center; }
+  .hl-topbar-title { font-size: 13px; font-weight: 600; color: #888; }
+  .hl-saved-count { margin-left: auto; font-size: 12px; color: #555; }
+  .hl-body { flex: 1; overflow-y: auto; padding: 32px 40px; }
+  .hl-heading { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+  .hl-subheading { font-size: 13px; color: #555; margin-bottom: 20px; }
+  .hl-search { width: 100%; background: #141414; border: 1px solid #252525; border-radius: 10px; padding: 11px 16px; color: #ececec; font-size: 14px; outline: none; margin-bottom: 16px; }
+  .hl-search:focus { border-color: #404040; }
+  .hl-search::placeholder { color: #444; }
+
+  /* Category tabs on full page */
+  .hl-cat-tabs { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 2px; border-bottom: 1px solid #1a1a1a; padding-bottom: 14px; }
+  .hl-cat-tabs::-webkit-scrollbar { height: 0; }
+  .hl-cat-tab { padding: 5px 14px; border-radius: 20px; font-size: 12.5px; font-weight: 500; cursor: pointer; border: 1px solid #252525; color: #666; background: transparent; white-space: nowrap; transition: all 0.15s; }
+  .hl-cat-tab:hover { border-color: #444; color: #ccc; }
+  .hl-cat-tab.active { background: #fff; color: #000; border-color: #fff; font-weight: 600; }
+
+  /* Source filter */
+  .source-row { display: flex; align-items: center; gap: 4px; margin-bottom: 20px; }
+  .source-label { font-size: 12px; color: #444; margin-right: 6px; }
+  .source-btn { padding: 3px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; border: none; background: transparent; color: #555; }
+  .source-btn:hover { color: #ccc; }
+  .source-btn.active { background: #1e1e1e; color: #ddd; }
+
+  /* ── Full-page highlight cards (rich colored style) ── */
+  .hl-card { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; margin-bottom: 10px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; overflow: hidden; display: flex; }
+  .hl-card:hover { border-color: #333; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+  .hl-card.expanded { border-color: #3a3a3a; }
+  /* Colored left accent bar */
+  .hl-card-accent { width: 4px; flex-shrink: 0; }
+  .accent-work     { background: linear-gradient(180deg, #818cf8, #4f46e5); }
+  .accent-career   { background: linear-gradient(180deg, #4ade80, #16a34a); }
+  .accent-finance  { background: linear-gradient(180deg, #fbbf24, #d97706); }
+  .accent-personal { background: linear-gradient(180deg, #e879f9, #a21caf); }
+  .accent-health   { background: linear-gradient(180deg, #2dd4bf, #0d9488); }
+  .hl-card-inner { flex: 1; padding: 16px 18px; min-width: 0; }
+  .hl-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .hl-card-title { font-size: 15px; font-weight: 700; color: #eee; line-height: 1.35; }
+  .hl-card-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+  .hl-ai-flag { font-size: 11px; font-weight: 700; color: #a78bfa; display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+  .hl-card-sub { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  /* Prominent category pills */
+  .cat-pill { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 9px; border-radius: 6px; }
+  .cat-pill-work     { background: rgba(129,140,248,0.15); color: #818cf8; border: 1px solid rgba(129,140,248,0.3); }
+  .cat-pill-career   { background: rgba(74,222,128,0.15);  color: #4ade80; border: 1px solid rgba(74,222,128,0.3); }
+  .cat-pill-finance  { background: rgba(251,191,36,0.15);  color: #fbbf24; border: 1px solid rgba(251,191,36,0.3); }
+  .cat-pill-personal { background: rgba(232,121,249,0.15); color: #e879f9; border: 1px solid rgba(232,121,249,0.3); }
+  .cat-pill-health   { background: rgba(45,212,191,0.15);  color: #2dd4bf; border: 1px solid rgba(45,212,191,0.3); }
+  .hl-card-date { font-size: 12px; color: #555; }
+  .hl-card-preview { font-size: 13px; color: #555; line-height: 1.65; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 8px; }
+  .hl-card-full { font-size: 13px; color: #bbb; line-height: 1.7; margin-bottom: 10px; display: none; }
+  .hl-card-meta { font-size: 11px; color: #383838; }
+  .hl-card-actions { display: none; gap: 8px; padding-top: 12px; border-top: 1px solid #1e1e1e; margin-top: 10px; flex-wrap: wrap; }
+  .hl-card.expanded .hl-card-preview { display: none; }
+  .hl-card.expanded .hl-card-full { display: block; }
+  .hl-card.expanded .hl-card-actions { display: flex; }
+
+  /* Toast */
+  #toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(16px); background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 10px 18px; font-size: 13px; color: #ccc; opacity: 0; transition: opacity 0.2s, transform 0.2s; pointer-events: none; z-index: 999; white-space: nowrap; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════ ONBOARDING ══════════════ -->
+<div id="onboarding-overlay">
+  <div id="onboarding-modal">
+    <div class="ob-step active" id="ob-step-1">
+      <div class="ob-hero">
+        <div class="ob-icon-ring">🔖</div>
+        <div class="ob-tag">New Feature</div>
+        <div class="ob-title">Introducing Memory Highlights</div>
+        <div class="ob-subtitle">ChatGPT now remembers your best thinking — frameworks, decisions, and insights — and makes them instantly findable.</div>
+      </div>
+      <div class="ob-body">
+        <div class="ob-features">
+          <div class="ob-feature"><div class="ob-feat-icon purple">✦</div><div class="ob-feat-text"><strong>AI surfaces the good stuff automatically</strong><span>The detection agent flags responses worth saving with a sparkle bookmark — frameworks, strategies, personal insights.</span></div></div>
+          <div class="ob-feature"><div class="ob-feat-icon green">🔖</div><div class="ob-feat-text"><strong>One tap to save anything yourself</strong><span>Hover any response to reveal the bookmark icon. Tap it and it's saved instantly — no confirmation, no friction.</span></div></div>
+          <div class="ob-feature"><div class="ob-feat-icon yellow">⚡</div><div class="ob-feat-text"><strong>Find past insights in seconds</strong><span>Your Highlights feed lives in the sidebar — searchable, filterable by category, and always up to date.</span></div></div>
+        </div>
+      </div>
+      <div class="ob-footer">
+        <div class="ob-dots"><div class="ob-dot active"></div><div class="ob-dot"></div></div>
+        <div class="ob-btn-row"><button class="ob-btn ghost" onclick="closeOnboarding()">Skip</button><button class="ob-btn primary" onclick="goToStep(2)">How it works →</button></div>
+      </div>
+    </div>
+    <div class="ob-step" id="ob-step-2">
+      <div class="ob-hero" style="padding-bottom:24px">
+        <div class="ob-tag">How to use it</div>
+        <div class="ob-title">Three things to try right now</div>
+        <div class="ob-subtitle">This is a live prototype — everything you click actually works.</div>
+      </div>
+      <div class="ob-body">
+        <div class="ob-steps-list">
+          <div class="ob-how-step"><div class="ob-step-num">1</div><div class="ob-step-content"><strong>Open a chat and hover a response</strong><span>A 🔖 bookmark appears on the right. Click to save. A sparkle <span class="ob-demo-tag">✦ AI</span> means the agent already flagged it.</span></div></div>
+          <div class="ob-how-step"><div class="ob-step-num">2</div><div class="ob-step-content"><strong>Click 🔖 Highlights in the sidebar</strong><span>Your saved highlights appear organized by category. The badge count updates live every time you save or remove something.</span></div></div>
+          <div class="ob-how-step"><div class="ob-step-num">3</div><div class="ob-step-content"><strong>Navigate back to the original conversation</strong><span>Click any highlight and choose "Navigate to conversation" to jump directly to where that insight came from.</span></div></div>
+        </div>
+      </div>
+      <div class="ob-footer">
+        <div class="ob-dots"><div class="ob-dot"></div><div class="ob-dot active"></div></div>
+        <div class="ob-btn-row"><button class="ob-btn ghost" onclick="goToStep(1)">← Back</button><button class="ob-btn white" onclick="closeOnboarding()">Got it, let me explore</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ SIDEBAR ══════════════ -->
+<div id="sidebar">
+  <div class="sb-top"><span class="sb-logo">ChatGPT</span><button class="sb-icon-btn">⊟</button></div>
+  <div class="sb-nav-item" onclick="switchView('home')"><span style="font-size:15px">✏️</span> New chat</div>
+  <div class="sb-nav-item"><span style="font-size:15px">🔍</span> Search chats</div>
+  <div class="sb-nav-item"><span style="font-size:15px">⚡</span> Codex</div>
+  <div class="sb-nav-item" id="nav-highlights" onclick="switchView('highlights')">
+    <span style="font-size:15px">🔖</span> Highlights
+    <span class="nb" id="nav-badge">11</span>
+  </div>
+  <div class="sb-more">••• More</div>
+  <div class="sb-section">GPTs</div>
+  <div class="sb-chat-item">🎓 Anderson Accounting Tutor</div>
+  <div class="sb-chat-item">🔍 Explore GPTs</div>
+  <div class="sb-section">Projects</div>
+  <div class="sb-chat-item">📁 Behavioral Economics</div>
+  <div class="sb-chat-item">❤️ Charley</div>
+  <div class="sb-chat-item">📁 Upwardia</div>
+  <div class="sb-chat-item">📁 PM Delivery</div>
+  <div class="sb-more">••• More</div>
+  <div class="sb-section">Recents</div>
+  <div class="sb-chat-item" onclick="switchView('chat')">Career pivot strategy</div>
+  <div class="sb-chat-item" onclick="switchView('chat')">Q2 budget planning</div>
+  <div class="sb-chat-item" onclick="switchView('chat')">Negotiating my raise</div>
+  <div class="sb-chat-item" onclick="switchView('chat')">MGMT 275 project outline</div>
+  <div class="sb-footer">
+    <div class="sb-avatar">HF</div>
+    <div class="sb-user-info"><div class="sb-name">Hunter Francia</div><div class="sb-plan">Plus</div></div>
+    <span class="sb-footer-icon">⊞</span>
+  </div>
+</div>
+
+<!-- ══════════════ MAIN ══════════════ -->
+<div id="main">
+
+  <!-- HOME -->
+  <div id="home-view" style="display:none;">
+    <div class="home-center">
+      <div class="home-heading">What are you working on?</div>
+      <div class="home-input-wrap">
+        <div class="home-input-row">
+          <button class="home-input-plus">＋</button>
+          <input type="text" placeholder="Ask anything" onkeydown="if(event.key==='Enter'){switchView('chat')}" />
+          <div class="home-input-actions">
+            <div class="home-thinking">Thinking ▾</div>
+            <button class="home-mic">🎙</button>
+            <button class="home-send" onclick="switchView('chat')">▲</button>
+          </div>
+        </div>
+      </div>
+      <div class="home-actions">
+        <div class="home-action-btn">🖼 Create an image</div>
+        <div class="home-action-btn">✏️ Write or edit</div>
+        <div class="home-action-btn">🌐 Look something up</div>
+      </div>
+    </div>
+    <div class="highlights-section">
+      <div class="hs-header">
+        <div class="hs-title">🔖 Highlights <span class="hs-count" id="hs-count">11 saved</span></div>
+        <span class="hs-see-all" onclick="switchView('highlights')">See all →</span>
+      </div>
+      <div class="hs-tabs">
+        <div class="hs-tab active" onclick="setHomeTab('all',this)">All</div>
+        <div class="hs-tab" onclick="setHomeTab('work',this)">Work</div>
+        <div class="hs-tab" onclick="setHomeTab('career',this)">Career</div>
+        <div class="hs-tab" onclick="setHomeTab('finance',this)">Finance</div>
+        <div class="hs-tab" onclick="setHomeTab('personal',this)">Personal</div>
+        <div class="hs-tab" onclick="setHomeTab('health',this)">Health</div>
+      </div>
+      <div class="hs-grid" id="hs-grid"></div>
+    </div>
+  </div>
+
+  <!-- CHAT -->
+  <div id="chat-view" style="display:none;">
+    <div id="chat-topbar">
+      <span class="ct-label">Career pivot strategy</span>
+      <span class="ct-model">GPT-4o</span>
+      <button class="ct-back" onclick="switchView('highlights')">← Back to Highlights</button>
+    </div>
+    <div id="messages">
+      <div class="msg-row user"><div class="user-bubble">I'm thinking about leaving consulting to go into product management. I've been in consulting for 4 years. Is this a realistic move?</div></div>
+      <div class="highlight-banner" id="banner-1">
+        <div class="banner-inner">
+          <div class="banner-text">✦ You explored something similar before — <strong>Evaluating career risk vs. growth opportunity</strong>.<span class="banner-see" onclick="toggleBanner('banner-1')"> See highlight ›</span><div class="banner-expanded-content" id="banner-1-content">"When evaluating a career move, your stated priority is growth over stability — you'd rather take a 20% pay cut for a role that accelerates your trajectory than optimize for compensation."</div></div>
+          <button class="banner-dismiss" onclick="dismissBanner('banner-1')">✕</button>
+        </div>
+      </div>
+      <div class="msg-row assistant">
+        <div class="assistant-msg" id="resp-1">
+          <div class="response-text">Yes — consulting to PM is one of the most well-worn transition paths in tech. Your four years of client-facing work, stakeholder management, and structured problem-solving are directly transferable.<br><br>The most realistic entry points: (1) APM or Associate PM roles at mid-size tech companies, (2) internal transfers at a consulting firm with a product arm, or (3) an MBA-to-PM track. Which fits your timeline?</div>
+          <button class="bookmark-btn" id="bm-1" onclick="saveFromChat(1)" title="Save to Highlights">🔖</button>
+        </div>
+      </div>
+      <div class="msg-row user"><div class="user-bubble">What skills should I build in the next 6 months?</div></div>
+      <div class="msg-row assistant">
+        <div class="assistant-msg" id="resp-2">
+          <div class="response-text"><strong>1. Ship something.</strong> Build and launch a small product — even a Chrome extension. Hiring managers want to see you navigate the full cycle.<br><br><strong>2. Get fluent with data.</strong> Pull your own SQL, read a funnel, define a metric without help.<br><br><strong>3. Build a portfolio.</strong> Tear down 3–5 products and write what you'd change. Post publicly.</div>
+          <button class="bookmark-btn ai-flagged" id="bm-2" title="AI flagged — click to save">🔖<span class="sparkle">✦</span></button>
+        </div>
+      </div>
+      <div class="msg-row user"><div class="user-bubble">How do I think about salary? I'm at $140k.</div></div>
+      <div class="msg-row assistant">
+        <div class="assistant-msg" id="resp-3">
+          <div class="response-text">Expect a 10–25% reduction for a first PM role, especially Series B or earlier. Entry-level PM bands run $110–130k base.<br><br>The frame: don't optimize for base salary on the first PM role. Optimize for scope of ownership, quality of team, and growth stage. Eighteen months of PM experience unlocks the $160–200k band at growth-stage companies.</div>
+          <button class="bookmark-btn" id="bm-3" onclick="saveFromChat(3)" title="Save to Highlights">🔖</button>
+        </div>
+      </div>
+    </div>
+    <div id="chat-input-area">
+      <div class="input-box">
+        <textarea rows="1" placeholder="Message ChatGPT" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        <button class="send-btn" onclick="sendMessage()">▲</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HIGHLIGHTS FULL PAGE -->
+  <div id="highlights-view" style="display:none;">
+    <div class="hl-topbar">
+      <span class="hl-topbar-title">Highlights</span>
+      <span class="hl-saved-count" id="hl-saved-count">11 saved</span>
+    </div>
+    <div class="hl-body">
+      <div class="hl-heading">Your saved Highlights</div>
+      <div class="hl-subheading">Past responses you bookmarked, plus what the detection agent flagged.</div>
+      <input class="hl-search" type="text" placeholder="Search by keyword, topic, or content..." oninput="filterHL(this.value)" />
+      <div class="hl-cat-tabs" id="hl-cat-tabs">
+        <div class="hl-cat-tab active" onclick="setHLCat('all',this)">All</div>
+        <div class="hl-cat-tab" onclick="setHLCat('work',this)">Work</div>
+        <div class="hl-cat-tab" onclick="setHLCat('career',this)">Career</div>
+        <div class="hl-cat-tab" onclick="setHLCat('finance',this)">Finance</div>
+        <div class="hl-cat-tab" onclick="setHLCat('personal',this)">Personal</div>
+        <div class="hl-cat-tab" onclick="setHLCat('health',this)">Health</div>
+      </div>
+      <div class="source-row">
+        <span class="source-label">Source:</span>
+        <button class="source-btn active" onclick="setSrcFilter('all',this)">All</button>
+        <button class="source-btn" onclick="setSrcFilter('manual',this)">Saved by me</button>
+        <button class="source-btn" onclick="setSrcFilter('ai',this)">AI flagged</button>
+      </div>
+      <div id="hl-list"></div>
+    </div>
+  </div>
+
+</div>
+<div id="toast"></div>
+
+<script>
+// ══ DATA ══════════════════════════════════════════════════════════
+const HIGHLIGHTS = [
+  // Work
+  { id:1,  title:"Three-option recommendation framework",   type:"frameworks", category:"work",     date:"4h ago",    ai:true,  conf:89,   chatRef:"resp-1", content:"Use a three-option recommendation framework. Option A is the bold move with high upside and high risk. Option B is the incremental step that preserves optionality. Option C is the do-nothing baseline. For each one, list two pros, two cons, and the assumption that has to be true for the option to work." },
+  { id:2,  title:"How Memory Highlights detection works",   type:"frameworks", category:"work",     date:"4d ago",    ai:true,  conf:92,   chatRef:"resp-2", content:"Memory Highlights uses two agents. The detection agent reads each response and assigns a confidence score — anything above 0.75 gets flagged with a sparkle bookmark. The retrieval agent checks your highlights index at the start of each conversation and surfaces related highlights inline when it detects semantic overlap." },
+  { id:3,  title:"Three-option framework for case writing", type:"frameworks", category:"work",     date:"2w ago",    ai:false, conf:null, chatRef:null,     content:"When making a recommendation in a case study, lay out three options with tradeoffs first, then pick one and explain why. Reviewers want to see that you considered alternatives. Option A (high-risk, high-reward), Option B (incremental), Option C (do-nothing)." },
+  { id:4,  title:"Why Ryanair survived where Spirit failed",type:"frameworks", category:"work",     date:"1w ago",    ai:true,  conf:88,   chatRef:null,     content:"Ryanair vertically integrated everything that touched cost — ground handling, pilot training, fuel hedging — while Spirit outsourced. When fuel spiked and labor costs rose, Ryanair absorbed it and Spirit could not. The ULCC model only works if you control the cost structure end-to-end." },
+  { id:5,  title:"Spec-driven development workflow",        type:"frameworks", category:"work",     date:"2w ago",    ai:false, conf:null, chatRef:null,     content:"A SPEC.md file is the source of truth for what an AI agent should build. It contains: Overview (problem, goals, scope), Agent system prompts, Context (data requirements, RAG strategy). The agent reads the spec, not your verbal instructions. Precision in the spec directly determines output quality." },
+  // Finance
+  { id:6,  title:"Q2 budget framework for variable income", type:"decisions",  category:"finance",  date:"Yesterday", ai:true,  conf:87,   chatRef:null,     content:"Fixed expenses capped at 50% of baseline take-home, 20% auto-routed to savings on payday, 30% discretionary. In high-income months, the surplus goes to your investment account — not lifestyle inflation." },
+  // Personal
+  { id:7,  title:"Morning routine: 3 non-negotiables",      type:"references", category:"personal", date:"4d ago",    ai:false, conf:null, chatRef:null,     content:"20 minutes of movement before looking at your phone, one priority task identified the night before, no meetings before 10am where possible. These three things correlate strongly with your best work days." },
+  // Career
+  { id:8,  title:"\"The gap between who you are and who you want to be is what you do.\"", type:"references", category:"career", date:"3d ago", ai:true, conf:91, chatRef:"resp-3", content:"This framing came up when thinking about the consulting-to-PM transition. The advice: stop waiting for the perfect moment to feel ready. The people who make the leap are the ones who act before they feel fully qualified, and learn by doing. Motivation follows action — not the other way around." },
+  { id:9,  title:"Boss feedback: lead with the 'so what' first", type:"frameworks", category:"career", date:"1w ago", ai:false, conf:null, chatRef:null, content:"Feedback from your manager in the Q1 review: 'You have good analysis but you bury the conclusion. In every presentation and email, lead with the recommendation or the implication first — then explain the supporting reasoning. Your audience wants to know what to do, not how you got there.' Action item: rewrite every slide title as a takeaway, not a topic." },
+  // Health
+  { id:10, title:"16-week marathon training plan: phases",  type:"references", category:"health",   date:"5d ago",    ai:true,  conf:84,   chatRef:null,     content:"Phase 1 (Weeks 1–4): Base building. Run 4x per week, keep all runs easy (conversational pace). Target 25–30 miles/week. Phase 2 (Weeks 5–10): Build endurance. Add one tempo run per week. Long run increases by 1 mile each week, capping at 20 miles. Phase 3 (Weeks 11–14): Peak training. One speed workout, one tempo, two easy runs. Weekly mileage 40–45 miles. Phase 4 (Weeks 15–16): Taper. Cut mileage by 40%, keep intensity, rest and trust your training." },
+  { id:11, title:"Recovery non-negotiables for long-run weeks", type:"frameworks", category:"health", date:"5d ago", ai:true, conf:86, chatRef:null, content:"After any run over 14 miles: 20g protein within 30 minutes, legs elevated for 15 minutes, 8+ hours sleep that night. These three things reduce next-day soreness by roughly half based on your previous training logs. Skip any one and the following week's quality runs suffer." },
+];
+
+const annotations = {}; // { [id]: string }
+let savedIds = new Set(HIGHLIGHTS.map(h => h.id));
+let homeTab = 'all';
+let hlCatFilter = 'all';
+let hlSrcFilter = 'all';
+let hlSearch = '';
+
+// ══ COUNT SYNC ════════════════════════════════════════════════════
+function updateAllCounts() {
+  const n = savedIds.size;
+  document.getElementById('nav-badge').textContent = n;
+  const hsc = document.getElementById('hs-count'); if(hsc) hsc.textContent = n + ' saved';
+  const hlsc = document.getElementById('hl-saved-count'); if(hlsc) hlsc.textContent = n + ' saved';
+}
+
+function getAllSaved() { return HIGHLIGHTS.filter(h => savedIds.has(h.id)); }
+
+// ══ ONBOARDING ════════════════════════════════════════════════════
+function goToStep(n) {
+  document.querySelectorAll('.ob-step').forEach(s => s.classList.remove('active'));
+  document.getElementById(`ob-step-${n}`).classList.add('active');
+}
+function closeOnboarding() {
+  const ov = document.getElementById('onboarding-overlay');
+  ov.style.opacity='0'; ov.style.transition='opacity 0.3s';
+  setTimeout(()=>{ ov.style.display='none'; },300);
+  switchView('home');
+}
+
+// ══ VIEW SWITCHING ════════════════════════════════════════════════
+function switchView(v) {
+  document.getElementById('home-view').style.display       = v==='home'       ? 'flex'  : 'none';
+  document.getElementById('chat-view').style.display       = v==='chat'       ? 'flex'  : 'none';
+  document.getElementById('highlights-view').style.display = v==='highlights' ? 'flex'  : 'none';
+  document.getElementById('nav-highlights').classList.toggle('active', v==='highlights');
+  if(v==='home')       renderHomeGrid();
+  if(v==='highlights') renderHL();
+}
+
+// ══ HOME GRID ═════════════════════════════════════════════════════
+function setHomeTab(tab, el) {
+  homeTab = tab;
+  document.querySelectorAll('.hs-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active'); renderHomeGrid();
+}
+
+function renderHomeGrid() {
+  const grid = document.getElementById('hs-grid');
+  const saved = getAllSaved();
+  const filtered = saved.filter(h => homeTab==='all' || h.category===homeTab);
+  updateAllCounts();
+  if(!filtered.length){
+    grid.innerHTML=`<div style="grid-column:1/-1;text-align:center;padding:40px;color:#444;font-size:13px;">No highlights in this category yet.</div>`;
+    return;
+  }
+  grid.innerHTML = filtered.slice(0,6).map(h => buildHSCard(h)).join('');
+}
+
+function buildCatDropdown(h, prefix) {
+  const cats = ['work','career','finance','personal','health'];
+  const items = cats.map(c => `<div class="cat-dropdown-item${h.category===c?' selected':''}" onclick="changeCategory(${h.id},'${c}',event)"><span class="cat-dot dot-${c}"></span>${cap(c)}</div>`).join('');
+  return `<div class="cat-dropdown-wrap" id="catdrop-wrap-${prefix}-${h.id}">
+    <button class="cat-badge-btn badge-${h.category}" onclick="toggleCatDropdown('${prefix}',${h.id},event)">${cap(h.category)} <span class="chevron">▾</span></button>
+    <div class="cat-dropdown-menu" id="catdrop-${prefix}-${h.id}">${items}</div>
+  </div>`;
+}
+
+function buildHSCard(h) {
+  const badge = buildCatDropdown(h, 'hs');
+  const meta = `${h.ai?'✦ AI flagged':'Saved by you'} · ${h.date}${h.conf?' · '+h.conf+'%':''}`;
+  const annNote = annotations[h.id] ? `<div class="card-annotation has-note" id="ann-hs-${h.id}"><div class="card-annotation-label">📝 Your note</div>${annotations[h.id]}</div>` : `<div class="card-annotation" id="ann-hs-${h.id}"></div>`;
+  const navBtn = h.chatRef ? `<button class="hs-btn primary" onclick="navigateToConversation(${h.id},'${h.chatRef}',event)">↩ Go to conversation</button>` : '';
+  return `<div class="hs-card" id="hsc-${h.id}" onclick="toggleHSCard(${h.id})">
+    <div class="hs-card-top"><div class="hs-card-title">${h.title}</div>${badge}</div>
+    <div class="hs-card-preview">${h.content}</div>
+    <div class="hs-card-full">${h.content}</div>
+    ${annNote}
+    <div class="card-annotation-editor" id="ann-editor-hs-${h.id}">
+      <textarea class="annotation-textarea" id="ann-ta-hs-${h.id}" placeholder="Add your own note or reflection…" onclick="event.stopPropagation()" rows="3"></textarea>
+      <div class="annotation-save-row">
+        <button class="ann-btn cancel" onclick="cancelAnnotation('hs',${h.id},event)">Cancel</button>
+        <button class="ann-btn save" onclick="saveAnnotation('hs',${h.id},event)">Save note</button>
+      </div>
+    </div>
+    <div class="hs-card-meta">${meta}</div>
+    <div class="hs-card-actions">
+      ${navBtn}
+      <button class="hs-btn" onclick="openAnnotation('hs',${h.id},event)">📝 Annotate</button>
+      <button class="hs-btn remove" onclick="removeHighlight(${h.id},event)">Remove highlight</button>
+    </div>
+  </div>`;
+}
+
+function toggleHSCard(id) { document.getElementById(`hsc-${id}`)?.classList.toggle('expanded'); }
+
+// ══ FULL HIGHLIGHTS PAGE ══════════════════════════════════════════
+function setHLCat(cat, el) {
+  hlCatFilter = cat;
+  document.querySelectorAll('.hl-cat-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active'); renderHL();
+}
+function setSrcFilter(s, el) {
+  hlSrcFilter = s;
+  document.querySelectorAll('.source-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active'); renderHL();
+}
+function filterHL(v) { hlSearch=v.toLowerCase(); renderHL(); }
+
+function renderHL() {
+  const list = document.getElementById('hl-list');
+  const saved = getAllSaved();
+  const filtered = saved.filter(h => {
+    const mc = hlCatFilter==='all' || h.category===hlCatFilter;
+    const ms = hlSrcFilter==='all' || (hlSrcFilter==='ai'&&h.ai) || (hlSrcFilter==='manual'&&!h.ai);
+    const mq = !hlSearch || h.title.toLowerCase().includes(hlSearch) || h.content.toLowerCase().includes(hlSearch);
+    return mc && ms && mq;
+  });
+  updateAllCounts();
+  if(!filtered.length){ list.innerHTML=`<div style="text-align:center;padding:60px;color:#444;font-size:14px;">No highlights match your filter.</div>`; return; }
+  list.innerHTML = filtered.map(h => buildHLCard(h)).join('');
+}
+
+function buildHLCard(h) {
+  const dropdown = buildCatDropdown(h, 'hl');
+  const catPill = `<span class="cat-pill cat-pill-${h.category}">${cap(h.category)}</span>`;
+  const aiFlag = h.ai ? `<div class="hl-ai-flag">✦ AI</div>` : '';
+  const confTag = h.conf ? ` · ${h.conf}% confidence` : '';
+  const meta = `${h.ai?'AI flagged':'Saved by you'} · ${h.date}${confTag}`;
+  const annNote = annotations[h.id] ? `<div class="card-annotation has-note" id="ann-hl-${h.id}"><div class="card-annotation-label">📝 Your note</div>${annotations[h.id]}</div>` : `<div class="card-annotation" id="ann-hl-${h.id}"></div>`;
+  const navBtn = h.chatRef ? `<button class="hl-btn primary" onclick="navigateToConversation(${h.id},'${h.chatRef}',event)">↩ Go to conversation</button>` : '';
+  return `<div class="hl-card" id="hlc-${h.id}" onclick="toggleHLCard(${h.id})">
+    <div class="hl-card-accent accent-${h.category}"></div>
+    <div class="hl-card-inner">
+      <div class="hl-card-top">
+        <div class="hl-card-title">${h.title}</div>
+        <div class="hl-card-right">${aiFlag}${dropdown}</div>
+      </div>
+      <div class="hl-card-sub">${catPill}<span class="hl-card-date">${h.date}</span></div>
+      <div class="hl-card-preview">${h.content}</div>
+      <div class="hl-card-full">${h.content}</div>
+      ${annNote}
+      <div class="card-annotation-editor" id="ann-editor-hl-${h.id}">
+        <textarea class="annotation-textarea" id="ann-ta-hl-${h.id}" placeholder="Add your own note or reflection…" onclick="event.stopPropagation()" rows="3"></textarea>
+        <div class="annotation-save-row">
+          <button class="ann-btn cancel" onclick="cancelAnnotation('hl',${h.id},event)">Cancel</button>
+          <button class="ann-btn save" onclick="saveAnnotation('hl',${h.id},event)">Save note</button>
+        </div>
+      </div>
+      <div class="hl-card-meta">${meta}</div>
+      <div class="hl-card-actions">
+        ${navBtn}
+        <button class="hl-btn" onclick="openAnnotation('hl',${h.id},event)">📝 Annotate</button>
+        <button class="hl-btn remove" onclick="removeHighlight(${h.id},event)">Remove highlight</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function toggleHLCard(id) { document.getElementById(`hlc-${id}`)?.classList.toggle('expanded'); }
+
+// ══ NAVIGATE TO CONVERSATION ══════════════════════════════════════
+function navigateToConversation(id, respId, e) {
+  e.stopPropagation();
+  switchView('chat');
+  setTimeout(() => {
+    const el = document.getElementById(respId);
+    if (!el) return;
+    el.scrollIntoView({ behavior:'smooth', block:'center' });
+    const row = el.closest('.msg-row') || el;
+    row.classList.add('msg-highlight-glow');
+    setTimeout(()=>row.classList.remove('msg-highlight-glow'), 3000);
+  }, 200);
+}
+
+// ══ ANNOTATIONS ═══════════════════════════════════════════════════
+function openAnnotation(prefix, id, e) {
+  e.stopPropagation();
+  const editor = document.getElementById(`ann-editor-${prefix}-${id}`);
+  const ta = document.getElementById(`ann-ta-${prefix}-${id}`);
+  editor.classList.add('open');
+  ta.value = annotations[id] || '';
+  ta.focus();
+  // Expand card if not already
+  const card = document.getElementById(`${prefix==='hs'?'hsc':'hlc'}-${id}`);
+  if(card) card.classList.add('expanded');
+}
+
+function cancelAnnotation(prefix, id, e) {
+  e.stopPropagation();
+  document.getElementById(`ann-editor-${prefix}-${id}`).classList.remove('open');
+}
+
+function saveAnnotation(prefix, id, e) {
+  e.stopPropagation();
+  const ta = document.getElementById(`ann-ta-${prefix}-${id}`);
+  const note = ta.value.trim();
+  if(note) {
+    annotations[id] = note;
+    // Update both views' annotation blocks
+    ['hs','hl'].forEach(p => {
+      const el = document.getElementById(`ann-${p}-${id}`);
+      if(el) {
+        el.innerHTML = `<div class="card-annotation-label">📝 Your note</div>${note}`;
+        el.classList.add('has-note');
+      }
+    });
+  }
+  document.getElementById(`ann-editor-${prefix}-${id}`).classList.remove('open');
+  showToast('Note saved');
+}
+
+// ══ REMOVE HIGHLIGHT ══════════════════════════════════════════════
+function removeHighlight(id, e) {
+  e.stopPropagation();
+  savedIds.delete(id);
+  updateAllCounts();
+  // Update chat bookmark if applicable
+  const bm = document.getElementById(`bm-${id}`);
+  if(bm) { bm.classList.remove('saved'); bm.innerHTML='🔖'; }
+  const curView = document.getElementById('highlights-view').style.display !== 'none' ? 'hl' : 'hs';
+  if(curView === 'hl') renderHL(); else renderHomeGrid();
+  showToast('Highlight removed');
+}
+
+// ══ SAVE FROM CHAT ════════════════════════════════════════════════
+const CHAT_HIGHLIGHTS = {
+  1: { id:101, title:"Consulting to PM: realistic transition path", type:"frameworks", category:"career", date:"Just now", ai:false, conf:null, chatRef:"resp-1", content:"Consulting to PM is one of the most well-worn transition paths in tech. Four years of client-facing work, stakeholder management, and structured problem-solving are directly transferable. Entry points: APM roles at mid-size tech, internal transfers, or MBA-to-PM track." },
+  2: { id:102, title:"6-month PM skill roadmap", type:"frameworks", category:"career", date:"Just now", ai:true, conf:94, chatRef:"resp-2", content:"Ship something — even a Chrome extension. Get fluent with data: pull your own SQL, read a funnel, define a metric. Build a product portfolio: tear down 3–5 products, write what you'd change, post publicly." },
+  3: { id:103, title:"PM salary frame: optimize for ownership, not base", type:"frameworks", category:"career", date:"Just now", ai:false, conf:null, chatRef:"resp-3", content:"Don't optimize for base salary on the first PM role. Optimize for scope of ownership, quality of team above you, and growth stage. 18 months of PM experience unlocks the $160–200k band at growth-stage companies." },
+};
+
+function saveFromChat(chatKey) {
+  const h = CHAT_HIGHLIGHTS[chatKey];
+  if(!h) return;
+  if(savedIds.has(h.id)) { showToast('Already saved'); return; }
+  if(!HIGHLIGHTS.find(x=>x.id===h.id)) HIGHLIGHTS.unshift(h);
+  savedIds.add(h.id);
+  const bm = document.getElementById(`bm-${chatKey}`);
+  if(bm) { bm.classList.add('saved'); bm.innerHTML='🔖'; bm.onclick=null; }
+  updateAllCounts();
+  showToast('✦ Saved to Highlights');
+}
+
+document.getElementById('bm-2').onclick = function() {
+  const h = CHAT_HIGHLIGHTS[2];
+  if(!HIGHLIGHTS.find(x=>x.id===h.id)) HIGHLIGHTS.unshift(h);
+  savedIds.add(h.id);
+  this.classList.add('saved'); this.innerHTML='🔖'; this.onclick=null;
+  updateAllCounts(); showToast('✦ Saved to Highlights');
+};
+
+// ══ BANNER ════════════════════════════════════════════════════════
+function toggleBanner(id) {
+  const c=document.getElementById(id+'-content'), s=document.querySelector(`#${id} .banner-see`);
+  const on=c.style.display==='block';
+  c.style.display=on?'none':'block'; s.textContent=on?' See highlight ›':' Hide ›';
+}
+function dismissBanner(id) { document.getElementById(id).style.display='none'; }
+
+// ══ CHAT INPUT ════════════════════════════════════════════════════
+function handleKey(e) { if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();} }
+function autoResize(el) { el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,120)+'px'; }
+function sendMessage() {
+  const ta=document.querySelector('#chat-input-area textarea');
+  const val=ta.value.trim(); if(!val) return;
+  const msgs=document.getElementById('messages');
+  const row=document.createElement('div'); row.className='msg-row user';
+  row.innerHTML=`<div class="user-bubble">${val}</div>`;
+  msgs.appendChild(row); ta.value=''; ta.style.height='auto';
+  setTimeout(()=>{
+    const rid=Date.now(), arow=document.createElement('div'); arow.className='msg-row assistant';
+    arow.innerHTML=`<div class="assistant-msg" id="resp-${rid}"><div class="response-text">Based on your goals and priorities, I'd focus on the highest-leverage action you can take in the next two weeks rather than trying to optimize everything at once. What's the single biggest constraint right now?</div><button class="bookmark-btn ai-flagged" id="bm-c${rid}" title="AI flagged">🔖<span class="sparkle">✦</span></button></div>`;
+    msgs.appendChild(arow);
+    const newH={ id:rid, title:"New insight from conversation", type:"frameworks", category:"work", date:"Just now", ai:true, conf:82, chatRef:`resp-${rid}`, content:"Based on your goals and priorities: focus on the highest-leverage action you can take in the next two weeks rather than trying to optimize everything at once." };
+    document.getElementById(`bm-c${rid}`).onclick=function(){
+      if(savedIds.has(rid)) return;
+      HIGHLIGHTS.unshift(newH); savedIds.add(rid);
+      this.classList.add('saved'); this.innerHTML='🔖'; this.onclick=null;
+      updateAllCounts(); showToast('✦ Saved to Highlights');
+    };
+    msgs.scrollTop=msgs.scrollHeight;
+  },600);
+  msgs.scrollTop=msgs.scrollHeight;
+}
+
+// ══ CATEGORY DROPDOWN ════════════════════════════════════════════
+function toggleCatDropdown(prefix, id, e) {
+  e.stopPropagation();
+  const menu = document.getElementById(`catdrop-${prefix}-${id}`);
+  const isOpen = menu.classList.contains('open');
+  // Close all open dropdowns first
+  document.querySelectorAll('.cat-dropdown-menu.open').forEach(m => m.classList.remove('open'));
+  if (!isOpen) menu.classList.add('open');
+}
+
+function changeCategory(id, newCat, e) {
+  e.stopPropagation();
+  const h = HIGHLIGHTS.find(x => x.id === id);
+  if (!h) return;
+  h.category = newCat;
+  // Close all dropdowns
+  document.querySelectorAll('.cat-dropdown-menu.open').forEach(m => m.classList.remove('open'));
+  // Re-render whichever view is active
+  const inHL = document.getElementById('highlights-view').style.display !== 'none';
+  const inHome = document.getElementById('home-view').style.display !== 'none';
+  if (inHL) renderHL();
+  if (inHome) renderHomeGrid();
+  showToast(`Moved to ${cap(newCat)}`);
+}
+
+// Close dropdowns when clicking outside
+document.addEventListener('click', () => {
+  document.querySelectorAll('.cat-dropdown-menu.open').forEach(m => m.classList.remove('open'));
+});
+
+// ══ UTILS ══════════════════════════════════════════════════════════
+function cap(s) { return s.charAt(0).toUpperCase()+s.slice(1); }
+function showToast(msg) {
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ══ INIT ══════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', ()=>{ updateAllCounts(); });
+</script>
+</body>
+</html>
